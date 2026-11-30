@@ -67,7 +67,7 @@ jobs:
         working-directory: services/media-engine
         run: |
           pip install -r requirements.txt
-          pytest -v
+          python -m pytest -v
 
   docker-build-verification:
     needs: [api-and-security-tests, web-ui-tests, python-media-engine-tests]
