@@ -1,0 +1,39 @@
+{
+  "info": {
+    "name": "StreamSphere OTT API v1.1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4014/api/v1" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Login Viewer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"viewer@streamsphere.local\",\"password\":\"StreamPass2026!\"}"
+        }
+      }
+    },
+    {
+      "name": "2. Browse Catalog",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/catalog"
+      }
+    },
+    {
+      "name": "3. Watch History",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/watch-history"
+      }
+    }
+  ]
+}

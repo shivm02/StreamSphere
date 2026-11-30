@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "StreamSphere: Start All Containers",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File ./start.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "StreamSphere: Verify All 15 Assessments",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File ./verify-all.ps1",
+      "problemMatcher": []
+    },
+    {
+      "label": "StreamSphere: Stop Containers",
+      "type": "shell",
+      "command": "docker compose down",
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+openapi: 3.1.0
+info:
+  title: StreamSphere OTT Streaming & Playback Entitlements API
+  version: 1.1.0
+  description: REST API for catalog discovery, media ingest, playback authorization, anti-replay CDN manifests, subscriptions, watch history, playlists, and support/incident operations.
+servers:
+  - url: http://localhost:4014/api/v1
+    description: Local Development Server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT access + rotatable refresh token
+      responses:
+        "200":
+          description: Authenticated session payload
+  /catalog:
+    get:
+      summary: List published catalog titles with category and search filtering
+      responses:
+        "200":
+          description: Filtered catalog list
+  /watch-history:
+    get:
+      summary: Retrieve authenticated subscriber watch history and resume offsets
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Watch history list
+  /admin/contents:
+    post:
+      summary: Create new catalog title metadata (content_editor, media_ops, admin)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201":
+          description: Draft title created
+  /admin/uploads:
+    post:
+      summary: Register master media asset in S3 and dispatch idempotent transcode job
+      security: [{ BearerAuth: [] }]
+      responses:
+        "202":
+          description: Upload registered and queued
+  /playback/authorize:
+    post:
+      summary: Validate active subscription, concurrent device cap, and mint single-use signed playback URL
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Signed playback manifest URL and session lease
+        "403":
+          description: Subscription expired or plan upgrade required
+        "429":
+          description: Concurrent stream limit reached
+  /cdn/stream/{assetId}/master.m3u8:
+    get:
+      summary: Redeem short-lived single-use HMAC playback token for HLS master manifest
+      responses:
+        "200":
+          description: HLS Master M3U8 playlist
+        "403":
+          description: Token replay detected, expired token, or expired subscription
+  /playback/heartbeat:
+    post:
+      summary: Renew active device stream lease and persist watch progress
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Progress synchronized
+  /subscriptions/change:
+    post:
+      summary: Activate or upgrade subscriber plan
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Updated subscription
+  /support/subscribers:
+    get:
+      summary: List subscribers and stream leases for subscription_support and admin roles
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Subscriber entitlement table
+  /webhooks/payments:
+    post:
+      summary: Idempotent HMAC-verified billing webhook receiver
+      responses:
+        "200":
+          description: Event processed or deduplicated
+  /playlists:
+    get:
+      summary: List authenticated user playlists
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: User playlists
+    post:
+      summary: Create a new playlist
+      security: [{ BearerAuth: [] }]
+      responses:
+        "201":
+          description: Created playlist
+  /recommendations:
+    get:
+      summary: Fetch personalized recommendations from Python FastAPI ranking engine
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: Ranked recommendations

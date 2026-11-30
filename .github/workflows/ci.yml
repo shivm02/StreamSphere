@@ -1,0 +1,78 @@
+name: StreamSphere CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-and-security-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streamsphere
+          POSTGRES_PASSWORD: streamsphere_dev
+          POSTGRES_DB: streamsphere
+        ports:
+          - 5444:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6389:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install & test Express API
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://streamsphere:streamsphere_dev@localhost:5444/streamsphere
+          REDIS_URL: redis://localhost:6389
+        run: |
+          npm install
+          npm run build
+          npx vitest run tests/
+
+  web-ui-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install, test & build Next.js Web
+        working-directory: apps/web
+        run: |
+          npm install
+          npx vitest run tests/
+          npm run build
+
+  python-media-engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install & run pytest
+        working-directory: services/media-engine
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+
+  docker-build-verification:
+    needs: [api-and-security-tests, web-ui-tests, python-media-engine-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build all container images
+        run: docker compose build
