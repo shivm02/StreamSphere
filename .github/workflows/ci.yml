@@ -19,7 +19,7 @@ jobs:
         ports:
           - 5444:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U streamsphere -d streamsphere"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -35,8 +35,8 @@ jobs:
       - name: Install & test Express API
         working-directory: apps/api
         env:
-          DATABASE_URL: postgresql://streamsphere:streamsphere_dev@localhost:5444/streamsphere
-          REDIS_URL: redis://localhost:6389
+          DATABASE_URL: postgresql://streamsphere:streamsphere_dev@127.0.0.1:5444/streamsphere
+          REDIS_URL: redis://127.0.0.1:6389
         run: |
           npm install
           npm run build

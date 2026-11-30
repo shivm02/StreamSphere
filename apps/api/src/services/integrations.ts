@@ -10,7 +10,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config';
 
 export const redis = new Redis(config.redisUrl, {
-  maxRetriesPerRequest: 2,
+  maxRetriesPerRequest: 1,
+  connectTimeout: 2000,
   lazyConnect: true,
 });
 
@@ -22,6 +23,7 @@ export const s3Client = new S3Client({
   endpoint: config.s3Endpoint,
   region: config.s3Region,
   forcePathStyle: true,
+  maxAttempts: 1,
   credentials: {
     accessKeyId: config.s3AccessKey,
     secretAccessKey: config.s3SecretKey,

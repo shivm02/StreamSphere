@@ -136,11 +136,14 @@ def rank_recommendations(catalog: List[CatalogItem], history: List[WatchRecord])
 
     catalog_by_id = {c.id: c for c in catalog}
     watched_ids = set()
+    completed_ids = set()
     category_weights: Dict[str, float] = {}
     tag_weights: Dict[str, float] = {}
 
     for rec in history:
         watched_ids.add(rec.content_id)
+        if rec.completed:
+            completed_ids.add(rec.content_id)
         item = catalog_by_id.get(rec.content_id)
         if not item:
             continue
@@ -157,6 +160,8 @@ def rank_recommendations(catalog: List[CatalogItem], history: List[WatchRecord])
         novelty_boost = 0.35 if item.id not in watched_ids else -0.15
         recency_boost = 0.2 if item.release_year >= 2026 else 0.05
         raw_score = max(0.05, cat_score + tag_score + novelty_boost + recency_boost)
+        if item.id in completed_ids:
+            raw_score = max(0.05, raw_score * 0.2)
 
         reason = (
             f"Matches your interest in {item.category}"

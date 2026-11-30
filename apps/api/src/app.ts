@@ -553,7 +553,7 @@ app.post('/api/v1/internal/jobs/:jobId/complete', async (req, res, next) => {
     if (req.headers['x-internal-token'] !== config.internalServiceToken) {
       return res.status(401).json({ error: { code: 'INVALID_INTERNAL_TOKEN' } });
     }
-    const { jobId } = req.params;
+    const jobId = String(req.params.jobId || '');
     const { status, codec, width, height, durationSeconds, renditions, errorMessage, metrics: jobMetrics } = req.body;
 
     await withTransaction(async (client) => {
@@ -643,7 +643,7 @@ app.post(
          FROM processing_jobs pj
          JOIN media_assets ma ON ma.id = pj.asset_id
          WHERE pj.id = $1`,
-        [req.params.jobId]
+        [String(req.params.jobId || '')]
       );
       if (jobRes.rows.length === 0) {
         return res.status(404).json({ error: { code: 'JOB_NOT_FOUND' } });
@@ -711,7 +711,7 @@ app.get('/api/v1/cdn/stream/:assetId/master.m3u8', async (req, res, next) => {
       return res.status(401).json({ error: { code: 'MISSING_PLAYBACK_TOKEN', message: 'Signed token required.' } });
     }
     const redeemed = await redeemPlaybackToken(token);
-    if (redeemed.claims.assetId !== req.params.assetId) {
+    if (redeemed.claims.assetId !== String(req.params.assetId || '')) {
       return res.status(403).json({ error: { code: 'ASSET_SCOPE_MISMATCH', message: 'Token not valid for this asset.' } });
     }
     res.type('application/vnd.apple.mpegurl').send(redeemed.manifestBody);
@@ -838,7 +838,7 @@ app.post(
   requireRole('subscription_support', 'admin'),
   async (req, res, next) => {
     try {
-      const { userId } = req.params;
+      const userId = String(req.params.userId || '');
       const planId = String(req.body?.planId || 'standard');
       const days = Math.min(365, Math.max(1, Number(req.body?.days || 30)));
 
@@ -974,7 +974,7 @@ app.post('/api/v1/playlists', requireAuth, async (req, res, next) => {
 
 app.post('/api/v1/playlists/:playlistId/items', requireAuth, async (req, res, next) => {
   try {
-    const { playlistId } = req.params;
+    const playlistId = String(req.params.playlistId || '');
     const contentId = String(req.body?.contentId || '');
     const owner = await pool.query(`SELECT id FROM playlists WHERE id = $1 AND user_id = $2`, [
       playlistId,
@@ -997,7 +997,8 @@ app.post('/api/v1/playlists/:playlistId/items', requireAuth, async (req, res, ne
 
 app.delete('/api/v1/playlists/:playlistId/items/:contentId', requireAuth, async (req, res, next) => {
   try {
-    const { playlistId, contentId } = req.params;
+    const playlistId = String(req.params.playlistId || '');
+    const contentId = String(req.params.contentId || '');
     const owner = await pool.query(`SELECT id FROM playlists WHERE id = $1 AND user_id = $2`, [
       playlistId,
       req.user!.sub,
@@ -1062,6 +1063,54 @@ app.get('/api/v1/recommendations', requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+app.get(
+  '/api/v1/admin/analytics',
+  requireAuth,
+  requireRole('content_editor', 'media_ops', 'admin'),
+  async (_req, res, next) => {
+    try {
+      const catalogRes = await pool.query(
+        `SELECT id, slug, title, synopsis, category, tags, release_year, maturity_rating,
+                poster_url, backdrop_url, required_plan, status, duration_seconds
+         FROM contents`
+      );
+      const historyRes = await pool.query(
+        `SELECT content_id, position_seconds, duration_seconds, completed FROM watch_progress`
+      );
+      const countsRes = await pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM users) AS total_users,
+           (SELECT COUNT(*)::int FROM subscriptions WHERE status = 'active') AS active_subscribers,
+           (SELECT COUNT(*)::int FROM playback_sessions WHERE active = TRUE) AS active_streams,
+           (SELECT COUNT(*)::int FROM processing_jobs WHERE status = 'completed') AS completed_jobs`
+      );
+      let viewingMetrics: any = {
+        totalSessions: historyRes.rows.length,
+        completedCount: historyRes.rows.filter((r) => r.completed).length,
+        completionRatePct: 0,
+        totalWatchMinutes: 0,
+        categoryBreakdown: [],
+        topTitles: [],
+      };
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        const pyResp = await fetch(`${config.mediaEngineUrl}/v1/analytics/viewing`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ catalog: catalogRes.rows, watchHistory: historyRes.rows }),
+        });
+        clearTimeout(timeout);
+        if (pyResp.ok) { viewingMetrics = await pyResp.json(); }
+      } catch {}
+      res.json({ platform: countsRes.rows[0], viewing: viewingMetrics });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 app.post(
   '/api/v1/ops/incidents/simulate',

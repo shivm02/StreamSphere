@@ -3,6 +3,7 @@ import request from 'supertest';
 import crypto from 'crypto';
 import { app } from '../src/app';
 import { pool } from '../src/db/pool';
+import { redis } from '../src/services/integrations';
 import { seedDatabase } from '../src/db/seed';
 import { config } from '../src/config';
 
@@ -50,6 +51,7 @@ describe('StreamSphere API & Security Verification (Assessments 02, 03, 04, 07, 
 
   afterAll(async () => {
     await pool.end();
+    try { await redis.quit(); } catch {}
   });
 
   it('denies playback authorization to expired subscribers', async () => {
